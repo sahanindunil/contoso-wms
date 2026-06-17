@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contoso WMS — EFL Distribution Hub</title>
+<style>
+:root{
+  --bg0:#060b18;--bg1:#0d1526;--bg2:#111827;
+  --border:rgba(99,130,199,0.14);
+  --t1:#f1f5f9;--t2:#94a3b8;--t3:#475569;
+  --blue:#3b82f6;--indigo:#6366f1;
+  --green:#22c55e;--orange:#f97316;--red:#ef4444;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg0);color:var(--t1);min-height:100vh;overflow-x:hidden}
+
+/* ── HEADER ── */
+.hdr{background:linear-gradient(90deg,#060e22,#0f172a,#060e22);border-bottom:1px solid var(--border);height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:900;backdrop-filter:blur(12px)}
+.hdr-l{display:flex;align-items:center;gap:14px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:34px;height:34px;background:linear-gradient(135deg,#3b82f6,#6366f1);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 18px rgba(59,130,246,.4)}
+.logo-name{font-size:15px;font-weight:700;color:#fff}
+.logo-sub{font-size:10px;color:var(--t3);margin-top:1px}
+.vdiv{width:1px;height:26px;background:var(--border)}
+.bc{display:flex;align-items:center;gap:5px;font-size:12px}
+.bc-item{color:var(--t3);cursor:pointer;transition:color .2s}.bc-item:hover{color:var(--blue)}
+.bc-cur{color:var(--blue);font-weight:600}.bc-sep{color:var(--t3)}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.live-badge{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);color:#22c55e;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;display:flex;align-items:center;gap:5px}
+.live-dot{width:6px;height:6px;background:#22c55e;border-radius:50%;animation:blink 1.4s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.clk{font-size:11px;color:var(--t3);font-family:'Courier New',monospace}
+
+/* ── LAYOUT ── */
+.body{max-width:1460px;margin:0 auto;padding:20px}
+.view{display:none}
+.view.active{display:block;animation:fadeUp .45s cubic-bezier(.4,0,.2,1)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── MAP VIEW ── */
+.map-layout{display:grid;grid-template-columns:1fr 330px;gap:18px;height:calc(100vh - 98px);min-height:520px}
+.map-panel{background:#091525;border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.map-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--blue),transparent);z-index:10;pointer-events:none}
+.map-top{padding:14px 20px 10px;flex-shrink:0;z-index:5;position:relative;background:rgba(9,21,37,.9);border-bottom:1px solid var(--border)}
+.panel-eyebrow{font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:2px}
+.panel-h{font-size:16px;font-weight:700;color:#fff}
+
+/* Google Maps wrapper with overlay markers */
+.gmap-wrap{flex:1;position:relative;overflow:hidden}
+#gmap-iframe{width:100%;height:100%;border:none;display:block;filter:saturate(0.7) brightness(0.85) contrast(1.05)}
+
+/* Hub marker overlays */
+.hub-overlay{position:absolute;transform:translate(-50%,-100%);cursor:pointer;z-index:10;display:flex;flex-direction:column;align-items:center}
+.hub-overlay .label-box{background:rgba(8,16,40,.94);border-radius:6px;padding:5px 9px;white-space:nowrap;box-shadow:0 3px 14px rgba(0,0,0,.5);border:1px solid;position:relative}
+.hub-overlay .label-box::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-width:6px}
+.hub-overlay .hub-name-lbl{font-size:9px;font-weight:800;letter-spacing:.5px;font-family:'Segoe UI',sans-serif}
+.hub-overlay .hub-sub-lbl{font-size:7.5px;font-family:'Segoe UI',sans-serif;margin-top:1px}
+.hub-overlay .hub-util-row{display:flex;align-items:center;gap:4px;margin-top:3px}
+.hub-overlay .hub-util-bar{flex:1;height:2.5px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden;min-width:40px}
+.hub-overlay .hub-util-fill{height:100%;border-radius:2px}
+.hub-overlay .hub-util-pct{font-size:8px;font-weight:700;font-family:'Segoe UI',sans-serif}
+.hub-overlay .pin-dot{width:10px;height:10px;border-radius:50%;border:2px solid;box-shadow:0 0 8px;margin-top:2px}
+
+/* Primary (Orugodawatta) marker special styles */
+.hub-overlay.primary .label-box{padding:6px 11px}
+.hub-overlay.primary .hub-name-lbl{font-size:10px}
+.hub-overlay.primary .cta-lbl{font-size:8px;margin-top:3px;text-align:center;font-family:'Segoe UI',sans-serif}
+.hub-overlay.primary .pin-dot{width:14px;height:14px;border-width:2.5px}
+/* Pulse ring animation */
+.pulse-ring{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;animation:pulse-out 2s ease-out infinite;pointer-events:none}
+.pulse-ring2{animation-delay:.7s}
+@keyframes pulse-out{
+  0%{width:14px;height:14px;margin-left:-7px;margin-bottom:-7px;opacity:.9}
+  100%{width:52px;height:52px;margin-left:-26px;margin-bottom:-26px;opacity:0}
+}
+
+/* ── SIDEBAR ── */
+.sidebar{display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:11px;padding:14px}
+.kpi-lbl{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px}
+.kpi-val{font-size:22px;font-weight:800;color:#fff;line-height:1}
+.kpi-unit{font-size:11px;font-weight:400;color:var(--t2)}
+.kpi-trend{font-size:11px;color:var(--green);margin-top:3px}
+.kpi-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi-sm .kpi-val{font-size:18px}
+.hub-list{background:var(--bg2);border:1px solid var(--border);border-radius:11px;overflow:hidden}
+.hub-list-hdr{padding:10px 14px;border-bottom:1px solid var(--border);font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.8px}
+.hub-item{padding:10px 14px;border-bottom:1px solid rgba(99,130,199,.06);display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:background .2s}
+.hub-item:last-child{border-bottom:none}
+.hub-item:hover{background:rgba(59,130,246,.07)}
+.hub-item.feat{background:rgba(59,130,246,.05);border-left:3px solid var(--blue)}
+.hub-item.feat:hover{background:rgba(59,130,246,.11)}
+.hub-nm{font-size:12px;font-weight:600}
+.hub-sub{font-size:10px;color:var(--t3);margin-top:1px}
+.hub-util{text-align:right}
+.hub-pct{font-size:12px;font-weight:700}
+.hub-bar{width:54px;height:3px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:4px;overflow:hidden}
+.hub-fill{height:100%;border-radius:2px}
+.tip-box{background:rgba(59,130,246,.05);border:1px solid rgba(59,130,246,.14);border-radius:11px;padding:12px}
+.tip-ttl{font-size:11px;font-weight:700;color:var(--blue);margin-bottom:5px}
+.tip-txt{font-size:11px;color:var(--t3);line-height:1.6}
+
+/* ── WAREHOUSE VIEW ── */
+.wh-layout{display:grid;grid-template-columns:1fr 290px;gap:18px}
+.wh-panel{background:linear-gradient(140deg,#060d1e,#0b1428);border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.wh-toolbar{padding:14px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(12,20,40,.5)}
+.back-btn{background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.22);color:var(--blue);padding:6px 13px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;display:flex;align-items:center;gap:5px;font-family:inherit;transition:all .2s}
+.back-btn:hover{background:rgba(59,130,246,.15)}
+.tb-title{font-size:15px;font-weight:700;color:#fff;text-align:center}
+.tb-sub{font-size:10px;color:var(--t3);text-align:center;margin-top:2px}
+.tb-actions{display:flex;gap:8px}
+.btn-sec{background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--t2);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:500;font-family:inherit;transition:all .2s}
+.btn-sec:hover{background:rgba(255,255,255,.08);color:var(--t1)}
+.btn-pri{background:linear-gradient(135deg,var(--blue),var(--indigo));border:none;color:#fff;padding:6px 13px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:600;font-family:inherit;transition:all .2s}
+.btn-pri:hover{opacity:.88;transform:translateY(-1px);box-shadow:0 4px 14px rgba(59,130,246,.3)}
+
+/* legend */
+.legend{display:flex;justify-content:center;gap:22px;padding:10px 22px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--t2)}
+.leg-dot{width:11px;height:11px;border-radius:3px}
+
+/* 3D scene */
+.scene-outer{padding:22px;overflow-x:auto}
+.scene-wrap{perspective:1100px;perspective-origin:50% 15%}
+.wh-floor{transform:rotateX(48deg);transform-style:preserve-3d;width:max-content;margin:0 auto}
+.zone-block{margin-bottom:6px}
+.zone-lbl{font-size:9px;color:rgba(255,255,255,.18);text-transform:uppercase;letter-spacing:2px;font-weight:700;padding:2px 0 3px 38px}
+.rack-row{display:flex;align-items:center;gap:3px;margin-bottom:3px}
+.row-lbl{width:32px;font-size:9px;color:var(--t3);font-weight:700;text-align:right;padding-right:6px;flex-shrink:0}
+.rack{width:68px;height:42px;border-radius:4px;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;border:1px solid rgba(255,255,255,.06);transition:all .18s;overflow:hidden;flex-shrink:0}
+.rack::before{content:'';position:absolute;top:0;left:0;right:0;height:38%;background:rgba(255,255,255,.11);border-radius:3px 3px 0 0;pointer-events:none}
+.rack:hover{transform:scale(1.1) translateY(-4px);z-index:20;border-color:rgba(255,255,255,.28)}
+.rack.G{background:linear-gradient(180deg,#1a5c32,#133f22);box-shadow:0 3px 8px rgba(34,197,94,.18),inset 0 1px 0 rgba(34,197,94,.25)}
+.rack.G:hover{box-shadow:0 8px 22px rgba(34,197,94,.35)}
+.rack.O{background:linear-gradient(180deg,#7c3209,#5a2207);box-shadow:0 3px 8px rgba(249,115,22,.18),inset 0 1px 0 rgba(249,115,22,.25)}
+.rack.O:hover{box-shadow:0 8px 22px rgba(249,115,22,.38)}
+.rack.R{background:linear-gradient(180deg,#7f1d1d,#5c1515);box-shadow:0 3px 8px rgba(239,68,68,.18),inset 0 1px 0 rgba(239,68,68,.25);animation:rpulse 2.2s infinite}
+.rack.R:hover{box-shadow:0 8px 22px rgba(239,68,68,.45)}
+@keyframes rpulse{0%,100%{box-shadow:0 3px 8px rgba(239,68,68,.18)}50%{box-shadow:0 3px 18px rgba(239,68,68,.4)}}
+.rack.aisle{background:rgba(255,255,255,.015);border:1px dashed rgba(255,255,255,.07);cursor:default}
+.rack.aisle:hover{transform:none;box-shadow:none}
+.rack-id{font-size:8px;font-weight:700;color:rgba(255,255,255,.85);letter-spacing:.4px}
+.rack-pct{font-size:11px;font-weight:800;color:#fff}
+.aisle-txt{font-size:7px;color:rgba(255,255,255,.12);letter-spacing:1px}
+
+/* ── WH SIDEBAR ── */
+.wh-sidebar{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.card-hdr{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-ttl{font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.8px}
+.card-body{padding:14px}
+.donut-wrap{display:flex;justify-content:center;margin-bottom:14px;position:relative;height:110px}
+.donut-svg{transform:rotate(-90deg)}
+.donut-mid{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.donut-v{font-size:20px;font-weight:800;color:#fff}
+.donut-l{font-size:9px;color:var(--t3)}
+.z-stat{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(99,130,199,.06)}
+.z-stat:last-child{border:none;padding-bottom:0}
+.z-nm{font-size:11px;color:var(--t2);width:46px;flex-shrink:0}
+.z-bar-wrap{flex:1;height:4px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.z-bar-fill{height:100%;border-radius:2px}
+.z-val{font-size:11px;font-weight:700;width:30px;text-align:right;flex-shrink:0}
+.alert-row{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid rgba(99,130,199,.06)}
+.alert-row:last-child{border:none;padding-bottom:0}
+.alert-ico{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.ico-r{background:rgba(239,68,68,.1)}.ico-o{background:rgba(249,115,22,.1)}.ico-b{background:rgba(59,130,246,.1)}
+.alert-txt{font-size:10px;color:var(--t2);line-height:1.5}
+.alert-time{font-size:9px;color:var(--t3);margin-top:2px}
+.kpi2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ── MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:1000;backdrop-filter:blur(5px)}
+.overlay.open{display:flex;animation:fov .2s ease}
+@keyframes fov{from{opacity:0}to{opacity:1}}
+.modal{background:#111827;border:1px solid rgba(99,130,199,.22);border-radius:16px;width:530px;max-width:95vw;box-shadow:0 28px 70px rgba(0,0,0,.65);animation:mup .28s cubic-bezier(.4,0,.2,1);overflow:hidden}
+@keyframes mup{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.m-hdr{padding:18px 22px;border-bottom:1px solid rgba(99,130,199,.14);display:flex;align-items:flex-start;justify-content:space-between}
+.m-title{font-size:17px;font-weight:700;color:#fff}
+.m-sub{font-size:11px;color:var(--t3);margin-top:3px}
+.m-close{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--t3);width:26px;height:26px;border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all .2s}
+.m-close:hover{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3);color:var(--red)}
+.m-body{padding:20px 22px}
+.chips{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.chip{padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600}
+.chip-g{background:rgba(34,197,94,.08);color:#22c55e;border:1px solid rgba(34,197,94,.22)}
+.chip-o{background:rgba(249,115,22,.08);color:#f97316;border:1px solid rgba(249,115,22,.22)}
+.chip-r{background:rgba(239,68,68,.08);color:#ef4444;border:1px solid rgba(239,68,68,.22)}
+.chip-n{background:rgba(99,130,199,.07);color:var(--t2);border:1px solid rgba(99,130,199,.14)}
+.m-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.m-metric{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:9px;padding:11px;text-align:center}
+.m-mv{font-size:20px;font-weight:800;color:#fff}
+.m-ml{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.7px;margin-top:3px}
+.cap-wrap{margin-bottom:16px}
+.cap-lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--t2);margin-bottom:5px}
+.cap-bar{height:9px;background:rgba(255,255,255,.06);border-radius:5px;overflow:hidden}
+.cap-fill{height:100%;border-radius:5px;transition:width .5s ease}
+.rfq-box{background:rgba(59,130,246,.05);border:1px solid rgba(59,130,246,.14);border-radius:9px;padding:12px;margin-bottom:16px}
+.rfq-ttl{font-size:11px;font-weight:700;color:var(--blue);margin-bottom:8px}
+.rfq-row{display:flex;gap:7px}
+.rfq-inp{flex:1;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--t1);padding:7px 11px;border-radius:7px;font-size:11px;font-family:inherit;outline:none;transition:border-color .2s}
+.rfq-inp:focus{border-color:var(--blue)}
+.rfq-inp::placeholder{color:var(--t3)}
+.inv-ttl{font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.inv-table{width:100%;border-collapse:collapse}
+.inv-table th{font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:var(--t3);text-align:left;padding:5px 7px;border-bottom:1px solid var(--border)}
+.inv-table td{font-size:11px;color:var(--t2);padding:7px 7px;border-bottom:1px solid rgba(99,130,199,.05)}
+.inv-table tr:last-child td{border:none}
+.inv-table tr:hover td{background:rgba(255,255,255,.02);color:var(--t1)}
+.m-ftr{padding:14px 22px;border-top:1px solid rgba(99,130,199,.12);display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-l">
+    <div class="logo">
+      <div class="logo-icon">🏭</div>
+      <div><div class="logo-name">Contoso WMS</div><div class="logo-sub">Warehouse Management · Copilot MCP</div></div>
+    </div>
+    <div class="vdiv"></div>
+    <nav class="bc" id="bc"><span class="bc-cur">EFL Network</span></nav>
+  </div>
+  <div class="hdr-r">
+    <div class="live-badge"><div class="live-dot"></div>Live</div>
+    <div class="clk" id="clk">--:--:--</div>
+  </div>
+</header>
+
+<div class="body">
+
+<!-- ══════════ MAP VIEW ══════════ -->
+<div class="view active" id="vMap">
+  <div class="map-layout">
+
+    <!-- Left: Google Maps Embedded + overlays -->
+    <div class="map-panel">
+      <div class="map-top">
+        <div class="panel-eyebrow">Google Maps · EFL 3PL Distribution Network · Sri Lanka</div>
+        <div class="panel-h">Select a Hub to Explore</div>
+      </div>
+
+      <!-- Google Maps iframe + custom marker overlays -->
+      <div class="gmap-wrap" id="gmapWrap">
+
+        <!--
+          Google Maps Embed — Sri Lanka, centered on the island.
+          The pb string encodes: zoom 7.8, center 7.87°N 80.77°E, map type roadmap.
+          This uses the free Google Maps Embed API (no API key needed for iframe embed).
+        -->
+        <iframe
+          id="gmap-iframe"
+          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2025428.4!2d80.7718!3d7.8731!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3ae2593cf65a1e9d%3A0xe13da4b400e2d38c!2sSri%20Lanka!5e0!3m2!1sen!2slk!4v1700000000000!5m2!1sen!2slk"
+          allowfullscreen=""
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade">
+        </iframe>
+
+        <!-- ── HUB MARKER OVERLAYS ──
+             Positions are percentages within the iframe viewport
+             Calibrated to Google Maps embed centered on Sri Lanka at zoom ~7.
+
+             Viewport approx: lat 5.2–10.4°N, lng 77.5–84.0°E
+             Formula: left% = (lng - 77.5) / 6.5 * 100
+                      top%  = (10.4 - lat) / 5.2 * 100
+        -->
+
+        <!-- 1. EFL Orugodawatta Hub — 6.9480°N, 79.8680°E → left≈36.6%, top≈65.4% -->
+        <div class="hub-overlay primary" id="markerOrug"
+          style="left:36.6%;top:65.4%"
+          onclick="selectHub()"
+          title="EFL Orugodawatta Hub — Click to explore warehouse">
+          <!-- Pulse rings -->
+          <div class="pulse-ring" style="border:2px solid #3b82f6;background:transparent"></div>
+          <div class="pulse-ring pulse-ring2" style="border:1.5px solid #3b82f6;background:transparent"></div>
+          <div class="label-box" style="border-color:#3b82f6">
+            <div class="hub-name-lbl" style="color:#93c5fd">EFL ORUGODAWATTA HUB</div>
+            <div class="hub-sub-lbl" style="color:#60a5fa">Colombo · 6.9480°N 79.8680°E</div>
+            <div class="hub-util-row">
+              <div class="hub-util-bar"><div class="hub-util-fill" style="width:78%;background:#f97316"></div></div>
+              <span class="hub-util-pct" style="color:#f97316">78%</span>
+            </div>
+            <div class="cta-lbl" style="color:#3b82f6">▶ CLICK TO EXPLORE WAREHOUSE</div>
+          </div>
+          <div class="label-box" style="border:none;background:none;box-shadow:none;padding:0">
+            <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #3b82f6;margin:0 auto"></div>
+          </div>
+          <div class="pin-dot" style="border-color:#93c5fd;background:radial-gradient(circle at 35% 35%,#93c5fd,#1d4ed8);box-shadow:0 0 0 4px rgba(59,130,246,.25),0 0 16px #3b82f6"></div>
+        </div>
+
+        <!-- 2. Katunayake Air Cargo — 7.1696°N, 79.8866°E → left≈36.7%, top≈62.4% -->
+        <div class="hub-overlay" style="left:36.7%;top:62.4%;z-index:9"
+          title="KTK Air Cargo Hub — Katunayake">
+          <div class="label-box" style="border-color:#8b5cf6">
+            <div class="hub-name-lbl" style="color:#c4b5fd">KTK AIR CARGO HUB</div>
+            <div class="hub-sub-lbl" style="color:#8b5cf6">Katunayake · 7.1696°N 79.8866°E</div>
+            <div class="hub-util-row">
+              <div class="hub-util-bar"><div class="hub-util-fill" style="width:54%;background:#22c55e"></div></div>
+              <span class="hub-util-pct" style="color:#22c55e">54%</span>
+            </div>
+          </div>
+          <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #8b5cf6;margin:0 auto"></div>
+          <div class="pin-dot" style="border-color:#c4b5fd;background:radial-gradient(circle at 35% 35%,#c4b5fd,#6d28d9);box-shadow:0 0 8px #8b5cf6"></div>
+        </div>
+
+        <!-- 3. Hambantota Port — 6.1241°N, 81.1185°E → left≈55.7%, top≈81.9% -->
+        <div class="hub-overlay" style="left:55.7%;top:81.9%;z-index:9"
+          title="HMB Port Hub — Hambantota">
+          <div class="label-box" style="border-color:#10b981">
+            <div class="hub-name-lbl" style="color:#6ee7b7">HMB PORT HUB</div>
+            <div class="hub-sub-lbl" style="color:#10b981">Hambantota · 6.1241°N 81.1185°E</div>
+            <div class="hub-util-row">
+              <div class="hub-util-bar"><div class="hub-util-fill" style="width:61%;background:#f97316"></div></div>
+              <span class="hub-util-pct" style="color:#f97316">61%</span>
+            </div>
+          </div>
+          <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #10b981;margin:0 auto"></div>
+          <div class="pin-dot" style="border-color:#6ee7b7;background:radial-gradient(circle at 35% 35%,#6ee7b7,#065f46);box-shadow:0 0 8px #10b981"></div>
+        </div>
+
+        <!-- 4. Trincomalee — 8.5922°N, 81.2152°E → left≈57.2%, top≈35.7% -->
+        <div class="hub-overlay" style="left:57.2%;top:35.7%;z-index:9"
+          title="Trinco East Hub — Trincomalee">
+          <div class="label-box" style="border-color:#f59e0b">
+            <div class="hub-name-lbl" style="color:#fcd34d">TRINCO EAST HUB</div>
+            <div class="hub-sub-lbl" style="color:#f59e0b">Trincomalee · 8.5922°N 81.2152°E</div>
+            <div class="hub-util-row">
+              <div class="hub-util-bar"><div class="hub-util-fill" style="width:91%;background:#ef4444"></div></div>
+              <span class="hub-util-pct" style="color:#ef4444">91%</span>
+            </div>
+          </div>
+          <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #f59e0b;margin:0 auto"></div>
+          <div class="pin-dot" style="border-color:#fcd34d;background:radial-gradient(circle at 35% 35%,#fcd34d,#92400e);box-shadow:0 0 8px #f59e0b"></div>
+        </div>
+
+        <!-- 5. Jaffna — 9.6615°N, 80.0255°E → left≈39.6%, top≈14.2% -->
+        <div class="hub-overlay" style="left:39.6%;top:14.2%;z-index:9"
+          title="Jaffna North Hub">
+          <div class="label-box" style="border-color:#ec4899">
+            <div class="hub-name-lbl" style="color:#f9a8d4">JAFFNA NORTH HUB</div>
+            <div class="hub-sub-lbl" style="color:#ec4899">Jaffna · 9.6615°N 80.0255°E</div>
+            <div class="hub-util-row">
+              <div class="hub-util-bar"><div class="hub-util-fill" style="width:43%;background:#22c55e"></div></div>
+              <span class="hub-util-pct" style="color:#22c55e">43%</span>
+            </div>
+          </div>
+          <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #ec4899;margin:0 auto"></div>
+          <div class="pin-dot" style="border-color:#f9a8d4;background:radial-gradient(circle at 35% 35%,#f9a8d4,#9d174d);box-shadow:0 0 8px #ec4899"></div>
+        </div>
+
+      </div><!-- /gmap-wrap -->
+    </div>
+
+    <!-- Right: Sidebar -->
+    <div class="sidebar">
+      <div class="kpi">
+        <div class="kpi-lbl">Total Network Capacity</div>
+        <div class="kpi-val">847,320 <span class="kpi-unit">sq ft</span></div>
+        <div class="kpi-trend">↑ 12.4% vs last quarter</div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi kpi-sm"><div class="kpi-lbl">Active SKUs</div><div class="kpi-val">24,816</div></div>
+        <div class="kpi kpi-sm"><div class="kpi-lbl">Daily Throughput</div><div class="kpi-val">1,284 <span class="kpi-unit" style="font-size:10px">pal</span></div></div>
+      </div>
+      <div class="hub-list">
+        <div class="hub-list-hdr">Distribution Hubs</div>
+        <div class="hub-item feat" onclick="selectHub()">
+          <div><div class="hub-nm" style="color:#60a5fa">EFL Orugodawatta</div><div class="hub-sub">Colombo · 6.9480°N 79.8680°E</div></div>
+          <div class="hub-util"><div class="hub-pct" style="color:#f97316">78%</div><div class="hub-bar"><div class="hub-fill" style="width:78%;background:#f97316"></div></div></div>
+        </div>
+        <div class="hub-item">
+          <div><div class="hub-nm">KTK Air Cargo Hub</div><div class="hub-sub">Katunayake · 7.1696°N 79.8866°E</div></div>
+          <div class="hub-util"><div class="hub-pct" style="color:#22c55e">54%</div><div class="hub-bar"><div class="hub-fill" style="width:54%;background:#22c55e"></div></div></div>
+        </div>
+        <div class="hub-item">
+          <div><div class="hub-nm">Hambantota Port Hub</div><div class="hub-sub">Hambantota · 6.1241°N 81.1185°E</div></div>
+          <div class="hub-util"><div class="hub-pct" style="color:#22c55e">61%</div><div class="hub-bar"><div class="hub-fill" style="width:61%;background:#22c55e"></div></div></div>
+        </div>
+        <div class="hub-item">
+          <div><div class="hub-nm">Trinco East Hub</div><div class="hub-sub">Trincomalee · 8.5922°N 81.2152°E</div></div>
+          <div class="hub-util"><div class="hub-pct" style="color:#ef4444">91%</div><div class="hub-bar"><div class="hub-fill" style="width:91%;background:#ef4444"></div></div></div>
+        </div>
+        <div class="hub-item">
+          <div><div class="hub-nm">Jaffna North Hub</div><div class="hub-sub">Jaffna · 9.6615°N 80.0255°E</div></div>
+          <div class="hub-util"><div class="hub-pct" style="color:#22c55e">43%</div><div class="hub-bar"><div class="hub-fill" style="width:43%;background:#22c55e"></div></div></div>
+        </div>
+      </div>
+      <div class="tip-box">
+        <div class="tip-ttl">💡 Select a Hub</div>
+        <div class="tip-txt">Click the pulsing <strong style="color:#93c5fd">EFL Orugodawatta</strong> marker on the Google Map, or tap the entry above, to drill into the live 3D warehouse floor layout.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ WAREHOUSE VIEW ══════════ -->
+<div class="view" id="vWH">
+  <div class="wh-layout">
+    <div class="wh-panel">
+      <div class="wh-toolbar">
+        <button class="back-btn" onclick="showMap()">← Network</button>
+        <div><div class="tb-title">EFL Orugodawatta Hub — 3D Floor Plan</div><div class="tb-sub">Colombo · 180,000 sq ft · Real-time</div></div>
+        <div class="tb-actions"><button class="btn-sec">Export</button><button class="btn-pri" onclick="openRFQModal()">+ Allocate RFQ</button></div>
+      </div>
+      <div class="legend">
+        <div class="leg"><div class="leg-dot" style="background:#22c55e"></div>Optimal (&lt;60%)</div>
+        <div class="leg"><div class="leg-dot" style="background:#f97316"></div>Standard (60–85%)</div>
+        <div class="leg"><div class="leg-dot" style="background:#ef4444"></div>Critical (&gt;85%)</div>
+        <div class="leg"><div class="leg-dot" style="background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.1)"></div>Aisle</div>
+      </div>
+      <div class="scene-outer">
+        <div class="scene-wrap">
+          <div class="wh-floor" id="whFloor"></div>
+        </div>
+      </div>
+    </div>
+    <div class="wh-sidebar">
+      <div class="card">
+        <div class="card-hdr"><span class="card-ttl">Overall Utilization</span></div>
+        <div class="card-body">
+          <div class="donut-wrap">
+            <svg class="donut-svg" width="110" height="110" viewBox="0 0 110 110">
+              <circle cx="55" cy="55" r="44" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="11"/>
+              <circle cx="55" cy="55" r="44" fill="none" stroke="#ef4444" stroke-width="11" stroke-dasharray="28 276" stroke-dashoffset="0"/>
+              <circle cx="55" cy="55" r="44" fill="none" stroke="#f97316" stroke-width="11" stroke-dasharray="102 276" stroke-dashoffset="-28"/>
+              <circle cx="55" cy="55" r="44" fill="none" stroke="#22c55e" stroke-width="11" stroke-dasharray="108 276" stroke-dashoffset="-130"/>
+            </svg>
+            <div class="donut-mid"><div class="donut-v">78%</div><div class="donut-l">utilized</div></div>
+          </div>
+          <div>
+            <div class="z-stat"><span class="z-nm">Zone A</span><div class="z-bar-wrap"><div class="z-bar-fill" style="width:45%;background:#22c55e"></div></div><span class="z-val" style="color:#22c55e">45%</span></div>
+            <div class="z-stat"><span class="z-nm">Zone B</span><div class="z-bar-wrap"><div class="z-bar-fill" style="width:72%;background:#f97316"></div></div><span class="z-val" style="color:#f97316">72%</span></div>
+            <div class="z-stat"><span class="z-nm">Zone C</span><div class="z-bar-wrap"><div class="z-bar-fill" style="width:88%;background:#ef4444"></div></div><span class="z-val" style="color:#ef4444">88%</span></div>
+            <div class="z-stat"><span class="z-nm">Zone D</span><div class="z-bar-wrap"><div class="z-bar-fill" style="width:65%;background:#f97316"></div></div><span class="z-val" style="color:#f97316">65%</span></div>
+            <div class="z-stat"><span class="z-nm">Zone E</span><div class="z-bar-wrap"><div class="z-bar-fill" style="width:55%;background:#22c55e"></div></div><span class="z-val" style="color:#22c55e">55%</span></div>
+            <div class="z-stat"><span class="z-nm">Zone F</span><div class="z-bar-wrap"><div class="z-bar-fill" style="width:93%;background:#ef4444"></div></div><span class="z-val" style="color:#ef4444">93%</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="kpi2">
+        <div class="kpi kpi-sm"><div class="kpi-lbl">Total Racks</div><div class="kpi-val">2,184</div></div>
+        <div class="kpi kpi-sm"><div class="kpi-lbl">Free Bays</div><div class="kpi-val" style="color:#22c55e">481</div></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-ttl">Active Alerts</span>
+          <span style="background:rgba(239,68,68,.1);color:#ef4444;font-size:9px;font-weight:700;padding:2px 7px;border-radius:9px;border:1px solid rgba(239,68,68,.2)">3 CRITICAL</span>
+        </div>
+        <div class="card-body" style="padding:10px 14px">
+          <div class="alert-row"><div class="alert-ico ico-r">🔴</div><div><div class="alert-txt">Zone C Row 3–5 at 94% — inbound Unilever shipment blocked</div><div class="alert-time">2 min ago</div></div></div>
+          <div class="alert-row"><div class="alert-ico ico-r">🔴</div><div><div class="alert-txt">Zone F critical — 12 overflow pallets pending reallocation</div><div class="alert-time">8 min ago</div></div></div>
+          <div class="alert-row"><div class="alert-ico ico-o">🟠</div><div><div class="alert-txt">RFQ #2847 needs 340-pallet allocation by 17:00 today</div><div class="alert-time">22 min ago</div></div></div>
+          <div class="alert-row"><div class="alert-ico ico-b">🔵</div><div><div class="alert-txt">Zone A consolidation available — saves 18 bays</div><div class="alert-time">1 hr ago</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /body -->
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+  <div class="modal">
+    <div class="m-hdr">
+      <div><div class="m-title" id="mTitle">Rack Details</div><div class="m-sub" id="mSub"></div></div>
+      <button class="m-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="m-body">
+      <div class="chips" id="mChips"></div>
+      <div class="m-metrics" id="mMetrics"></div>
+      <div class="cap-wrap">
+        <div class="cap-lbl"><span>Capacity Utilization</span><span id="mCapTxt"></span></div>
+        <div class="cap-bar"><div class="cap-fill" id="mCapBar" style="width:0%"></div></div>
+      </div>
+      <div class="rfq-box">
+        <div class="rfq-ttl">📦 Allocate Space for Inbound RFQ</div>
+        <div class="rfq-row">
+          <input class="rfq-inp" type="text" placeholder="RFQ # e.g. RFQ-2847" id="rfqNum"/>
+          <input class="rfq-inp" type="number" placeholder="Pallets" style="width:74px" id="rfqPal"/>
+          <button class="btn-pri" id="allocBtn" onclick="doAllocate()">Allocate</button>
+        </div>
+      </div>
+      <div class="inv-ttl">Current Inventory</div>
+      <table class="inv-table">
+        <thead><tr><th>Batch / SKU</th><th>Client</th><th>Pallets</th><th>Expires</th></tr></thead>
+        <tbody id="invBody"></tbody>
+      </table>
+    </div>
+    <div class="m-ftr">
+      <button class="btn-sec" onclick="closeModal()">Close</button>
+      <button class="btn-sec">History</button>
+      <button class="btn-pri">Request Transfer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── WAREHOUSE DATA ─────────────────────────────────────────────────────────────
+const ZONES=[
+  {id:'A',name:'Zone A — Ambient Storage',rows:[
+    {id:'A1',racks:[
+      {id:'A1-01',u:42,p:17,c:40,inv:[{b:'UL-BATCH-2241',cl:'Unilever',p:8,ex:'2025-03-15'},{b:'NE-SKU-8812',cl:'Nestlé',p:9,ex:'2025-06-20'}]},
+      {id:'A1-02',u:38,p:15,c:40,inv:[{b:'SB-LOT-0042',cl:'Samahan Brands',p:15,ex:'2025-04-10'}]},
+      {id:'A1-03',u:55,p:22,c:40,inv:[{b:'HNZ-2024-K',cl:'Heinz',p:22,ex:'2025-02-28'}]},
+      {type:'a'},{id:'A1-04',u:48,p:19,c:40,inv:[{b:'PG-SL-9920',cl:'P&G',p:19,ex:'2025-05-01'}]},
+      {id:'A1-05',u:60,p:24,c:40,inv:[{b:'KFT-022-SL',cl:'Kraft',p:14,ex:'2025-03-31'},{b:'KFT-023-SL',cl:'Kraft',p:10,ex:'2025-04-15'}]},
+      {id:'A1-06',u:44,p:18,c:40,inv:[{b:'MGL-SL-0011',cl:'Mondelez',p:18,ex:'2025-07-01'}]},
+    ]},
+    {id:'A2',racks:[
+      {id:'A2-01',u:35,p:14,c:40,inv:[{b:'COL-PL-3341',cl:'Colgate',p:14,ex:'2025-07-10'}]},
+      {id:'A2-02',u:50,p:20,c:40,inv:[{b:'JJ-CARE-112',cl:'J&J',p:20,ex:'2025-08-15'}]},
+      {id:'A2-03',u:44,p:18,c:40,inv:[{b:'UL-LUX-888',cl:'Unilever',p:18,ex:'2025-04-30'}]},
+      {type:'a'},{id:'A2-04',u:58,p:23,c:40,inv:[{b:'NE-MILO-551',cl:'Nestlé',p:23,ex:'2025-06-01'}]},
+      {id:'A2-05',u:41,p:16,c:40,inv:[{b:'DAN-YOG-220',cl:'Danone',p:16,ex:'2025-02-20'}]},
+      {id:'A2-06',u:37,p:15,c:40,inv:[{b:'ABF-SL-112',cl:'AB Foods',p:15,ex:'2025-09-30'}]},
+    ]},
+  ]},
+  {id:'B',name:'Zone B — Fast-Moving Consumer',rows:[
+    {id:'B1',racks:[
+      {id:'B1-01',u:68,p:27,c:40,inv:[{b:'CCC-SL-0042',cl:'Coca-Cola',p:27,ex:'2025-12-31'}]},
+      {id:'B1-02',u:75,p:30,c:40,inv:[{b:'PEP-SL-1181',cl:'PepsiCo',p:30,ex:'2025-11-30'}]},
+      {id:'B1-03',u:72,p:29,c:40,inv:[{b:'UNI-SL-0228',cl:'Unilever',p:29,ex:'2025-05-15'}]},
+      {type:'a'},{id:'B1-04',u:65,p:26,c:40,inv:[{b:'RB-SL-9940',cl:'Reckitt',p:26,ex:'2025-09-30'}]},
+      {id:'B1-05',u:78,p:31,c:40,inv:[{b:'ABF-SL-2023',cl:'AB Foods',p:31,ex:'2025-06-30'}]},
+      {id:'B1-06',u:70,p:28,c:40,inv:[{b:'KMB-SL-0041',cl:'Kimberly-Clark',p:28,ex:'2025-08-31'}]},
+    ]},
+    {id:'B2',racks:[
+      {id:'B2-01',u:63,p:25,c:40,inv:[{b:'GSK-SL-7720',cl:'GSK Consumer',p:25,ex:'2025-10-15'}]},
+      {id:'B2-02',u:77,p:31,c:40,inv:[{b:'REK-SL-2024',cl:'Reckitt',p:31,ex:'2025-07-20'}]},
+      {id:'B2-03',u:67,p:27,c:40,inv:[{b:'HUL-SL-5530',cl:'HUL',p:27,ex:'2025-09-10'}]},
+      {type:'a'},{id:'B2-04',u:73,p:29,c:40,inv:[{b:'DAN-SL-0091',cl:'Danone',p:29,ex:'2025-04-25'}]},
+      {id:'B2-05',u:80,p:32,c:40,inv:[{b:'SBM-SL-0044',cl:'Sabmiller',p:32,ex:'2025-08-01'}]},
+      {id:'B2-06',u:66,p:26,c:40,inv:[{b:'NVT-SL-0009',cl:'Novartis',p:26,ex:'2025-11-10'}]},
+    ]},
+  ]},
+  {id:'C',name:'Zone C — Critical Bottleneck',rows:[
+    {id:'C1',racks:[
+      {id:'C1-01',u:91,p:36,c:40,inv:[{b:'SML-SL-0011',cl:'Samil',p:20,ex:'2025-02-15'},{b:'SML-SL-0012',cl:'Samil',p:16,ex:'2025-02-20'}]},
+      {id:'C1-02',u:88,p:35,c:40,inv:[{b:'OVS-BATCH-4',cl:'Overseas Exports',p:35,ex:'2025-03-01'}]},
+      {id:'C1-03',u:94,p:38,c:40,inv:[{b:'IMP-GEN-220',cl:'Impex General',p:38,ex:'2025-01-31'}]},
+      {type:'a'},{id:'C1-04',u:87,p:35,c:40,inv:[{b:'LKP-SL-0882',cl:'Lanka Products',p:35,ex:'2025-03-10'}]},
+      {id:'C1-05',u:96,p:38,c:40,inv:[{b:'EXP-2024-Z',cl:'ExportCo',p:38,ex:'2025-01-28'}]},
+      {id:'C1-06',u:93,p:37,c:40,inv:[{b:'GLB-SL-442',cl:'GlobalTrade',p:37,ex:'2025-02-05'}]},
+    ]},
+    {id:'C2',racks:[
+      {id:'C2-01',u:89,p:36,c:40,inv:[{b:'TRD-SL-009',cl:'Trade Connect',p:36,ex:'2025-02-10'}]},
+      {id:'C2-02',u:92,p:37,c:40,inv:[{b:'IMX-SL-1104',cl:'Imex Corp',p:37,ex:'2025-03-20'}]},
+      {id:'C2-03',u:85,p:34,c:40,inv:[{b:'SRI-EXP-099',cl:'Sri Exports',p:34,ex:'2025-01-30'}]},
+      {type:'a'},{id:'C2-04',u:90,p:36,c:40,inv:[{b:'CEY-TRD-220',cl:'Ceylon Trade',p:36,ex:'2025-02-22'}]},
+      {id:'C2-05',u:97,p:39,c:40,inv:[{b:'EXP-2024-AA',cl:'ExportCo',p:39,ex:'2025-01-25'}]},
+      {id:'C2-06',u:86,p:34,c:40,inv:[{b:'LKP-SL-0883',cl:'Lanka Products',p:34,ex:'2025-03-15'}]},
+    ]},
+  ]},
+  {id:'D',name:'Zone D — Standard Ambient',rows:[
+    {id:'D1',racks:[
+      {id:'D1-01',u:62,p:25,c:40,inv:[{b:'SAN-SL-2024',cl:'Santos',p:25,ex:'2025-07-15'}]},
+      {id:'D1-02',u:68,p:27,c:40,inv:[{b:'MAZ-SL-0081',cl:'Mazzola',p:27,ex:'2025-08-20'}]},
+      {id:'D1-03',u:71,p:28,c:40,inv:[{b:'VIN-SL-5500',cl:'Vintrade',p:28,ex:'2025-09-05'}]},
+      {type:'a'},{id:'D1-04',u:65,p:26,c:40,inv:[{b:'CON-SL-3320',cl:'Conti Group',p:26,ex:'2025-10-01'}]},
+      {id:'D1-05',u:74,p:30,c:40,inv:[{b:'TER-SL-1181',cl:'Terranova',p:30,ex:'2025-06-15'}]},
+      {id:'D1-06',u:60,p:24,c:40,inv:[{b:'MRK-SL-0022',cl:'Marks Trade',p:24,ex:'2025-11-20'}]},
+    ]},
+  ]},
+  {id:'E',name:'Zone E — Pharma / Healthcare',rows:[
+    {id:'E1',racks:[
+      {id:'E1-01',u:50,p:20,c:40,inv:[{b:'CIPLA-SL-04',cl:'Cipla',p:20,ex:'2026-03-01'}]},
+      {id:'E1-02',u:45,p:18,c:40,inv:[{b:'PFIZ-SL-112',cl:'Pfizer',p:18,ex:'2026-06-15'}]},
+      {id:'E1-03',u:58,p:23,c:40,inv:[{b:'NOVARTIS-08',cl:'Novartis',p:23,ex:'2026-01-20'}]},
+      {type:'a'},{id:'E1-04',u:52,p:21,c:40,inv:[{b:'SUN-PHARMA-2',cl:'Sun Pharma',p:21,ex:'2026-04-10'}]},
+      {id:'E1-05',u:47,p:19,c:40,inv:[{b:'CIPLA-SL-05',cl:'Cipla',p:19,ex:'2026-07-30'}]},
+      {id:'E1-06',u:53,p:21,c:40,inv:[{b:'GSK-PHARM-3',cl:'GSK Pharma',p:21,ex:'2026-05-01'}]},
+    ]},
+  ]},
+  {id:'F',name:'Zone F — Overflow / Staging',rows:[
+    {id:'F1',racks:[
+      {id:'F1-01',u:95,p:38,c:40,inv:[{b:'STAGE-001',cl:'Multiple',p:38,ex:'2025-02-01'}]},
+      {id:'F1-02',u:98,p:39,c:40,inv:[{b:'STAGE-002',cl:'Multiple',p:39,ex:'2025-02-01'}]},
+      {id:'F1-03',u:88,p:35,c:40,inv:[{b:'STAGE-003',cl:'Multiple',p:35,ex:'2025-02-05'}]},
+      {type:'a'},{id:'F1-04',u:92,p:37,c:40,inv:[{b:'OVF-2024-A',cl:'Overflow',p:37,ex:'2025-02-03'}]},
+      {id:'F1-05',u:100,p:40,c:40,inv:[{b:'OVF-2024-B',cl:'Overflow',p:40,ex:'2025-02-02'}]},
+      {id:'F1-06',u:96,p:38,c:40,inv:[{b:'OVF-2024-C',cl:'Overflow',p:38,ex:'2025-02-04'}]},
+    ]},
+  ]},
+];
+
+// ── WAREHOUSE BUILD ────────────────────────────────────────────────────────────
+function buildWarehouse(){
+  const floor=document.getElementById('whFloor');floor.innerHTML='';
+  ZONES.forEach(zone=>{
+    const zd=document.createElement('div');zd.className='zone-block';
+    const zl=document.createElement('div');zl.className='zone-lbl';zl.textContent=zone.name;
+    zd.appendChild(zl);
+    zone.rows.forEach(row=>{
+      const rd=document.createElement('div');rd.className='rack-row';
+      const rl=document.createElement('div');rl.className='row-lbl';rl.textContent=row.id;
+      rd.appendChild(rl);
+      row.racks.forEach(rack=>{
+        const b=document.createElement('div');b.className='rack';
+        if(rack.type==='a'){b.classList.add('aisle');b.innerHTML='<div class="aisle-txt">AISLE</div>';}
+        else{
+          const cls=rack.u>=86?'R':rack.u>=60?'O':'G';
+          b.classList.add(cls);
+          b.innerHTML=`<div class="rack-id">${rack.id}</div><div class="rack-pct">${rack.u}%</div>`;
+          b.title=`${rack.id} · ${rack.u}% · ${rack.p}/${rack.c} pallets`;
+          b.addEventListener('click',()=>openModal(rack,cls));
+        }
+        rd.appendChild(b);
+      });
+      zd.appendChild(rd);
+    });
+    floor.appendChild(zd);
+    const g=document.createElement('div');g.style.height='10px';floor.appendChild(g);
+  });
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function openModal(rack,cls){
+  const lbl={G:'Optimal — Available',O:'Standard Load',R:'Critical — Action Required'};
+  const cc={G:'chip-g',O:'chip-o',R:'chip-r'};
+  const ch={G:'#22c55e',O:'#f97316',R:'#ef4444'};
+  document.getElementById('mTitle').textContent=`Rack Bay ${rack.id}`;
+  document.getElementById('mSub').textContent=`EFL Orugodawatta Hub · ${lbl[cls]}`;
+  document.getElementById('mChips').innerHTML=
+    `<div class="chip ${cc[cls]}">${lbl[cls]}</div>`+
+    `<div class="chip chip-n">Zone ${rack.id[0]}</div>`+
+    `<div class="chip chip-n">Row ${rack.id.slice(0,2)}</div>`;
+  const free=rack.c-rack.p;
+  document.getElementById('mMetrics').innerHTML=
+    `<div class="m-metric"><div class="m-mv" style="color:${ch[cls]}">${rack.u}%</div><div class="m-ml">Utilization</div></div>`+
+    `<div class="m-metric"><div class="m-mv">${rack.p}</div><div class="m-ml">Occupied Pallets</div></div>`+
+    `<div class="m-metric"><div class="m-mv" style="color:#22c55e">${free}</div><div class="m-ml">Free Slots</div></div>`;
+  document.getElementById('mCapTxt').textContent=`${rack.u}% of ${rack.c} pallet capacity`;
+  const bar=document.getElementById('mCapBar');
+  bar.style.width=rack.u+'%';bar.style.background=ch[cls];
+  document.getElementById('invBody').innerHTML=rack.inv.map(i=>
+    `<tr><td><strong style="color:#e2e8f0">${i.b}</strong></td><td>${i.cl}</td><td>${i.p}</td><td>${i.ex}</td></tr>`
+  ).join('');
+  document.getElementById('rfqNum').value='';document.getElementById('rfqPal').value='';
+  const ab=document.getElementById('allocBtn');ab.textContent='Allocate';ab.style.background='';
+  document.getElementById('overlay').classList.add('open');
+}
+function openRFQModal(){
+  openModal({id:'General',u:22,p:0,c:481,inv:[]},'G');
+  document.getElementById('mTitle').textContent='Allocate RFQ Space';
+  document.getElementById('mSub').textContent='EFL Orugodawatta Hub · 481 free slots network-wide';
+}
+function closeModal(){document.getElementById('overlay').classList.remove('open');}
+function overlayClick(e){if(e.target===document.getElementById('overlay'))closeModal();}
+function doAllocate(){
+  const rfq=document.getElementById('rfqNum').value.trim();
+  const pal=document.getElementById('rfqPal').value;
+  if(!rfq||!pal)return;
+  const btn=document.getElementById('allocBtn');
+  btn.textContent='✓ Allocated';btn.style.background='linear-gradient(135deg,#22c55e,#16a34a)';
+  setTimeout(()=>{btn.textContent='Allocate';btn.style.background='';
+    document.getElementById('rfqNum').value='';document.getElementById('rfqPal').value='';},2200);
+}
+
+// ── VIEWS ─────────────────────────────────────────────────────────────────────
+function selectHub(){
+  document.getElementById('vMap').classList.remove('active');
+  document.getElementById('vWH').classList.add('active');
+  document.getElementById('bc').innerHTML=
+    '<span class="bc-item" onclick="showMap()">EFL Network</span>'+
+    '<span class="bc-sep">›</span><span class="bc-cur">Orugodawatta Hub</span>'+
+    '<span class="bc-sep">›</span><span class="bc-cur">Floor Plan</span>';
+  buildWarehouse();
+}
+function showMap(){
+  document.getElementById('vWH').classList.remove('active');
+  document.getElementById('vMap').classList.add('active');
+  document.getElementById('bc').innerHTML='<span class="bc-cur">EFL Network</span>';
+}
+
+// ── CLOCK ─────────────────────────────────────────────────────────────────────
+function tick(){document.getElementById('clk').textContent=new Date().toLocaleTimeString('en-GB',{hour12:false});}
+tick();setInterval(tick,1000);
+</script>
+</body>
+</html>
